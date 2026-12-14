@@ -280,7 +280,7 @@
     <div class="q-answer" id="qAnswer">`;
 
     if (q.mc) {
-      h += `<div class="mc-grid ${q.options.some(o => o.length > 42) ? 'long' : ''}">` + q.options.map((o, i) =>
+      h += `<div class="mc-grid ${q.options.some(o => o.replace(/<[^>]+>/g, '').length > 42) ? 'long' : ''}">` + q.options.map((o, i) =>
         `<button type="button" class="opt" data-opt="${i}">${q.kind === 'write' ? fmtHTML(o) : cap(o)}</button>`).join('') + `</div>`;
     } else if (q.kind === 'name') {
       h += `<input id="ans" class="ans-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type the name, e.g. sodium chloride">`;

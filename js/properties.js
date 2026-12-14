@@ -142,7 +142,7 @@ function figIodine() {
     s += `<circle cx="${x - dx}" cy="${y - dy}" r="15" class="atom-i"/><circle cx="${x + dx}" cy="${y + dy}" r="15" class="atom-i"/>`;
     s += `<line x1="${x - dx}" y1="${y - dy}" x2="${x + dx}" y2="${y + dy}" class="cov-line"/>`;
   });
-  s += `<g class="fig-note"><line x1="296" y1="70" x2="322" y2="44" class="note-arrow"/><text x="300" y="24">covalent bond</text><text x="300" y="38">(inside I₂)</text>
+  s += `<g class="fig-note"><line x1="296" y1="70" x2="322" y2="44" class="note-arrow"/><text x="300" y="24">covalent bond</text><text x="300" y="38">(inside I<tspan font-size="75%" dy="3">2</tspan><tspan dy="-3">)</tspan></text>
     <line x1="232" y1="208" x2="330" y2="228" class="note-arrow"/><text x="300" y="244">forces between</text><text x="300" y="258">molecules</text></g>`;
   return s + '</svg>';
 }
@@ -758,7 +758,17 @@ function genForce(level) {
 }
 
 /* Pick a generator for this level, respecting the compound-type filter */
+/* Turn Unicode subscript digits (₂) into real <sub> tags so they always render small and lowered */
+function subify(str) {
+  return typeof str === 'string' ? str.replace(/[₀-₉]+/g, m => '<sub>' + [...m].map(ch => SUB_DIGITS.indexOf(ch)).join('') + '</sub>') : str;
+}
+
 function makePropsQuestion(level, typeFilter, avoid) {
+  const p = pickPropsQuestion(level, typeFilter, avoid);
+  return { ...p, stem: subify(p.stem), a: subify(p.a), d: p.d.map(subify), ex: subify(p.ex), hint: subify(p.hint), summary: subify(p.summary) };
+}
+
+function pickPropsQuestion(level, typeFilter, avoid) {
   const gens = [];
   const add = (fn, w) => { for (let i = 0; i < w; i++) gens.push(fn); };
   genFact(level).forEach(f => add(f, 1));

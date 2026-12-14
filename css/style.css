@@ -397,7 +397,8 @@ main { max-width: 1100px; margin: 0 auto; padding: 24px 20px 40px; }
 .cc-body { width: 100px; text-align: right; }
 .cc-tag { width: 50px; padding-left: 2px; font-size: 1rem; font-weight: 800; }
 .cc-tag.sup { align-self: flex-start; margin-top: 4px; }
-.cc-tag.sub { align-self: flex-end; margin-bottom: 4px; }
+.cc-tag.sub { align-self: flex-end; margin-bottom: -1px; font-size: .9rem; }
+.cc-body sub { font-size: .6em; }
 .cc-tag.ca { color: #ea580c; }
 .cc-tag.an { color: #0d9488; }
 .cc-steps { margin: 4px 0 0; padding-left: 22px; font-size: .92rem; }
