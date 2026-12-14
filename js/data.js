@@ -181,6 +181,13 @@ const LEWIS_MOLECULES = [
 const DRAW_CATIONS = ['Li', 'Na', 'K', 'Mg', 'Ca', 'Ba', 'Al'];
 const DRAW_ANIONS = ['F', 'Cl', 'Br', 'O', 'S', 'N'];
 
+/* ---------- Elements for "draw the ion" questions ---------- */
+const ION_ELEMENTS = {
+  1: ['Li', 'Na', 'Mg', 'F', 'Cl', 'O'],
+  2: ['K', 'Ca', 'Al', 'S', 'N', 'P', 'Be'],
+  3: ['Li', 'Na', 'K', 'Be', 'Mg', 'Ca', 'Al', 'N', 'P', 'O', 'S', 'F', 'Cl']
+};
+
 /* ---------- Ranks ---------- */
 const RANKS = [
   { xp: 0, title: 'Atom Apprentice', icon: '⚛️' },

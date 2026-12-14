@@ -360,13 +360,99 @@ function molecularFormulaDistractors(comp) {
 /* ============================================================
    EXPLANATIONS & HINTS
    ============================================================ */
+/* Criss-cross diagram: charges cross over to become the other ion's subscript */
+function crissCrossHTML(comp) {
+  const { cat, an } = comp;
+  const rawA = an.c, rawB = cat.c;            // subscripts before simplifying
+  const g = gcd(rawA, rawB);
+  const body = (ion, n) => (ion.poly && n > 1 ? `(${fmtHTML(ion.f)})` : fmtHTML(ion.f));
+  const rawHTML = `${body(cat, rawA)}<sub class="${rawA === 1 ? 'one' : ''}">${rawA}</sub>${body(an, rawB)}<sub class="${rawB === 1 ? 'one' : ''}">${rawB}</sub>`;
+  const final = fmtHTML(comp.formula);
+  let h = `<div class="criss">
+    <div class="cc-grid">
+      <svg class="cc-arrows" viewBox="0 0 300 140" aria-hidden="true">
+        <defs>
+          <marker id="ccA" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#ea580c"/></marker>
+          <marker id="ccB" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#0d9488"/></marker>
+        </defs>
+        <line x1="118" y1="32" x2="262" y2="104" stroke="#ea580c" stroke-width="2.5" marker-end="url(#ccA)"/>
+        <line x1="268" y1="32" x2="124" y2="104" stroke="#0d9488" stroke-width="2.5" marker-end="url(#ccB)"/>
+      </svg>
+      <div class="cc-cell" style="grid-column:1;grid-row:1"><span class="cc-body">${fmtHTML(cat.f)}</span><span class="cc-tag sup ca">${chargeText(cat.c, '+')}</span></div>
+      <div class="cc-cell" style="grid-column:2;grid-row:1"><span class="cc-body">${fmtHTML(an.f)}</span><span class="cc-tag sup an">${chargeText(an.c, '−')}</span></div>
+      <div class="cc-cell" style="grid-column:1;grid-row:3"><span class="cc-body">${body(cat, rawA)}</span><span class="cc-tag sub an">${rawA}</span></div>
+      <div class="cc-cell" style="grid-column:2;grid-row:3"><span class="cc-body">${body(an, rawB)}</span><span class="cc-tag sub ca">${rawB}</span></div>
+    </div>
+    <ol class="cc-steps">
+      <li>Write each ion with its charge: ${ionHTML(cat, '+')} and ${ionHTML(an, '-')}${cat.roman ? ` (the Roman numeral in “${cat.n}” tells you the charge is ${chargeText(cat.c, '+')})` : ''}.</li>
+      <li>Criss-cross: the <b>number</b> of each charge (not the sign) becomes the <b>other</b> ion’s subscript → ${rawHTML}.</li>`;
+  const tidy = [];
+  if (g > 1) tidy.push(`divide both subscripts by ${g} to get the simplest ratio (${rawA}:${rawB} → ${rawA / g}:${rawB / g})`);
+  if (rawA / g === 1 || rawB / g === 1) tidy.push('don’t write a subscript of 1');
+  if ((an.poly && rawB / g > 1) || (cat.poly && rawA / g > 1)) tidy.push('keep brackets around the polyatomic ion');
+  if (tidy.length) h += `<li>Tidy up: ${tidy.join('; ')}.</li>`;
+  h += `<li>Answer: <b class="formula">${final}</b>. Check: ${comp.a} × (+${cat.c}) + ${comp.b} × (−${an.c}) = 0 ✓</li></ol></div>`;
+  return h;
+}
+
 function explainIonic(comp) {
-  const { cat, an, a, b } = comp;
-  const pos = a * cat.c, neg = b * an.c;
-  let s = `Ions: <b>${cat.n}</b> ${ionHTML(cat, '+')} and <b>${an.n}</b> ${ionHTML(an, '-')}. `;
-  s += `${a} × (+${cat.c}) = +${pos} and ${b} × (−${an.c}) = −${neg}, so the charges cancel → <b>${fmtHTML(comp.formula)}</b>.`;
-  if (cat.roman) s += ` The Roman numeral shows the metal ion’s charge (${chargeText(cat.c, '+')}).`;
-  if ((an.poly && b > 1) || (cat.poly && a > 1)) s += ' Brackets keep the polyatomic ion together when you need more than one.';
+  return `Metal + non-metal → <b>ionic</b>: <b>${comp.cat.n}</b> ${ionHTML(comp.cat, '+')} and <b>${comp.an.n}</b> ${ionHTML(comp.an, '-')}. ` +
+    `The name is just the two ion names; the formula comes from balancing the charges using the <b>criss-cross method</b>:` + crissCrossHTML(comp);
+}
+
+function explainIonicDraw(comp) {
+  const [m, n] = comp.cards;
+  const mv = m.val, nv = n.val, gained = 8 - nv;
+  const mEl = ELEMENTS[m.sym].name.toLowerCase(), nEl = ELEMENTS[n.sym].name.toLowerCase();
+  let s = `${cap(mEl)} (group ${ELEMENTS[m.sym].group}) has ${mv} outer electron${mv > 1 ? 's' : ''} and loses ${mv > 1 ? 'them' : 'it'} → ${m.sym}<sup>${chargeText(m.charge, '+')}</sup>, so no outer electrons are drawn. `;
+  s += `${cap(nEl)} has ${nv} outer electrons and gains ${gained} → ${n.sym}<sup>${chargeText(-n.charge, '−')}</sup> with a full shell of 8 (${nv} of its own + ${gained} transferred, drawn with the other symbol). `;
+  s += `Use the criss-cross method to find how many of each ion you need:` + crissCrossHTML(comp);
+  return s;
+}
+
+/* ============================================================
+   IONS FROM ATOMS
+   ============================================================ */
+function electronConfig(z) {
+  const out = [];
+  let left = z;
+  for (const c of [2, 8, 8, 2]) {
+    if (left <= 0) break;
+    const n = Math.min(c, left);
+    out.push(n);
+    left -= n;
+  }
+  return out;
+}
+
+function makeIonQ(sym, level) {
+  const e = ELEMENTS[sym];
+  const val = valenceElectrons(sym);
+  const metal = CATEGORY_INFO[e.cat].kind === 'metal';
+  const atom = electronConfig(e.z);
+  let ion, charge;
+  if (metal) { ion = atom.slice(0, -1); charge = val; }
+  else { ion = atom.slice(); ion[ion.length - 1] += 8 - val; charge = -(8 - val); }
+  return { ctype: 'ion', kind: 'ion', sym, name: e.name.toLowerCase(), formula: sym, z: e.z, atom, ion, charge, metal, val, level, id: 'ion:' + sym + ':' + level };
+}
+
+const ION_LIST = [];
+[1, 2, 3].forEach(lv => ION_ELEMENTS[lv].forEach(sym => ION_LIST.push(makeIonQ(sym, lv))));
+
+function ionSymbolHTML(c) {
+  return `${c.sym}<sup>${chargeText(Math.abs(c.charge), c.charge > 0 ? '+' : '−')}</sup>`;
+}
+
+function explainIon(c) {
+  const n = Math.abs(c.charge);
+  const electrons = c.z - c.charge;
+  let s = `${cap(c.name)} (group ${ELEMENTS[c.sym].group}) atom: <b>${c.atom.join(',')}</b> — ${c.z} electrons, ${c.val} in the outer shell. `;
+  s += c.metal
+    ? `As a metal it <b>loses</b> its ${n} outer electron${n > 1 ? 's' : ''}, leaving a full shell underneath → `
+    : `As a non-metal it <b>gains</b> ${n} electron${n > 1 ? 's' : ''} to fill its outer shell → `;
+  s += `<b>${ionSymbolHTML(c)}</b>, arrangement <b>${c.ion.join(',')}</b>. `;
+  s += `Charge = ${c.z} protons − ${electrons} electrons = <b>${c.charge > 0 ? '+' : '−'}${n}</b>. Draw the ion in square brackets with the charge at the top right.`;
+  if (!c.metal) s += ' The gained electrons are usually drawn with a different symbol (×).';
   return s;
 }
 
@@ -376,15 +462,6 @@ function explainMolecular(comp) {
     `${comp.n2} ${comp.e2} → ${PREFIXES[comp.n2]}- + ${IDE_ROOTS[comp.e2]}ide. Answer: <b>${comp.name}</b> = <b>${fmtHTML(comp.formula)}</b>.`;
 }
 
-function explainIonicDraw(comp) {
-  const [m, n] = comp.cards;
-  const mv = m.val, nv = n.val, gained = 8 - nv;
-  const mEl = ELEMENTS[m.sym].name.toLowerCase(), nEl = ELEMENTS[n.sym].name.toLowerCase();
-  let s = `${cap(mEl)} (group ${ELEMENTS[m.sym].group}) has ${mv} outer electron${mv > 1 ? 's' : ''} and loses ${mv > 1 ? 'them' : 'it'} → ${m.sym}<sup>${chargeText(m.charge, '+')}</sup> (empty outer shell shown). `;
-  s += `${cap(nEl)} has ${nv} outer electrons and gains ${gained} → ${n.sym}<sup>${chargeText(-n.charge, '−')}</sup> with a full shell of 8 (${nv} of its own + ${gained} transferred, drawn with the other symbol). `;
-  s += m.count > 1 || n.count > 1 ? `You need ${m.count} ${m.sym} ion${m.count > 1 ? 's' : ''} and ${n.count} ${n.sym} ion${n.count > 1 ? 's' : ''} so the charges cancel.` : 'One of each ion balances the charges.';
-  return s;
-}
 
 function explainLewis(mol) {
   const total = mol.atoms.reduce((s, a) => s + valenceElectrons(a[0]), 0);
@@ -409,6 +486,11 @@ function hintFor(q) {
   if (q.kind === 'write') {
     if (c.ctype === 'ionic') return `The ions are ${ionHTML(c.cat, '+')} and ${ionHTML(c.an, '-')}. Use enough of each so the total charge is zero.`;
     return `The prefixes give the numbers: ${c.n1 > 1 ? PREFIXES[c.n1] + '- = ' + c.n1 : 'no prefix = 1'} ${c.e1}, ${PREFIXES[c.n2]}- = ${c.n2} ${c.e2}.`;
+  }
+  if (q.kind === 'ion') {
+    return `${cap(c.name)} is in group ${ELEMENTS[c.sym].group}, so it has ${c.val} outer electron${c.val > 1 ? 's' : ''}. ` +
+      (c.metal ? 'Metals <b>lose</b> their outer electrons' : 'Non-metals <b>gain</b> electrons until the outer shell has 8') +
+      '. Shells fill 2, then 8, then 8.';
   }
   if (q.kind === 'draw') {
     if (c.ctype === 'ionic') {

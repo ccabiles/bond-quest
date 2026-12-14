@@ -281,6 +281,33 @@ main { max-width: 1100px; margin: 0 auto; padding: 24px 20px 40px; }
 .atom.editable:hover .atom-bg { fill: var(--primary-l); stroke: var(--primary); }
 .atom-sym { font-size: 24px; font-weight: 800; fill: var(--ink); pointer-events: none; }
 .lp-dot { fill: var(--ink); pointer-events: none; }
+.shell-svg { width: 100%; height: auto; display: block; margin: 0 auto; }
+.shell.empty { stroke: #dde0ea; }
+.nucleus { fill: #fff7ed; stroke: #fdba74; stroke-width: 1.5; }
+.nuc-sym { font-size: 18px; font-weight: 800; fill: var(--ink); pointer-events: none; }
+.shell-builder { text-align: center; }
+.shell-builder .tool-row { justify-content: flex-start; }
+.help.top { margin: 0 0 6px; text-align: left; }
+.shell-builder .help { text-align: left; }
+.shell-builder.readonly .ecount { font-size: 1.05rem; color: var(--ink); font-weight: 700; }
+
+/* criss-cross working */
+.criss { margin-top: 10px; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+.cc-grid { position: relative; display: grid; grid-template-columns: 150px 150px; grid-template-rows: 44px 52px 44px; width: 300px; margin: 0 auto 6px; }
+.cc-arrows { position: absolute; inset: 0; width: 300px; height: 140px; }
+.cc-cell { display: flex; align-items: center; font-family: "Cambria Math", Cambria, Georgia, serif; font-size: 1.6rem; font-weight: 700; }
+.cc-body { width: 100px; text-align: right; }
+.cc-tag { width: 50px; padding-left: 2px; font-size: 1rem; font-weight: 800; }
+.cc-tag.sup { align-self: flex-start; margin-top: 4px; }
+.cc-tag.sub { align-self: flex-end; margin-bottom: 4px; }
+.cc-tag.ca { color: #ea580c; }
+.cc-tag.an { color: #0d9488; }
+.cc-steps { margin: 4px 0 0; padding-left: 22px; font-size: .92rem; }
+.cc-steps li { margin-bottom: 3px; }
+.cc-steps sub.one { opacity: .45; }
+.setup-block.muted { opacity: .45; pointer-events: none; }
+.setup-block .muted-note { display: none; font-size: .85rem; color: var(--muted); font-weight: 400; }
+.setup-block.muted .muted-note { display: inline; }
 .e-spot { fill: #fff; stroke: #cfd3e3; stroke-width: 1.2; stroke-dasharray: 2 2; cursor: pointer; transition: fill .15s, stroke .15s; }
 .e-spot:hover { fill: var(--primary-l); stroke: var(--primary); stroke-dasharray: none; }
 .e-spot.on { fill: transparent; stroke: transparent; }
