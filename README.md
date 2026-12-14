@@ -22,6 +22,10 @@ Students can:
   - **Level 1:** starts from the neutral atom.
   - **Level 2:** blank shells.
   - **Level 3:** 4 blank shells and no electron counts.
+- **Shell or Lewis dot style:** ion drawing and ionic compound drawing both have a style switch.
+  - **Shell:** dot-and-cross with the electron shells drawn.
+  - **Lewis dot:** valence electrons around the symbol only, with no shells or core electrons.
+  - Students can answer in either style, and the site remembers the choice.
 - **Criss-cross working:** every ionic solution shows how the charges cross over to become subscripts, how to simplify them, and when brackets are needed.
 - **Molecule drawing:** students tap between atoms to add bonds, and place each non-bonding electron individually in spots around the atom. Electrons must end up in lone pairs to be marked correct.
 - **Gamified:** points, streak bonuses, hints (at half points), a second try (at half points), stars, unlockable levels, XP ranks and confetti. Progress is saved in the browser with `localStorage`.

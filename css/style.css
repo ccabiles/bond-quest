@@ -288,6 +288,8 @@ main { max-width: 1100px; margin: 0 auto; padding: 24px 20px 40px; }
 .shell-builder { text-align: center; }
 .shell-builder .tool-row { justify-content: flex-start; }
 .help.top { margin: 0 0 6px; text-align: left; }
+.tool .lw { font-family: Georgia, serif; letter-spacing: -1px; }
+.tool-sep { width: 1px; height: 22px; background: var(--line); margin: 0 4px; }
 .shell-builder .help { text-align: left; }
 .shell-builder.readonly .ecount { font-size: 1.05rem; color: var(--ink); font-weight: 700; }
 

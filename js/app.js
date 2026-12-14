@@ -16,6 +16,14 @@
 
   /* ---------------- persistence ---------------- */
   const STORE_KEY = 'bondquest.v1';
+  /* preferred diagram style for ions / ionic compounds: 'shell' or 'lewis' */
+  const STYLE_KEY = 'bondquest.style';
+  let drawStyle = 'shell';
+  try { if (localStorage.getItem(STYLE_KEY) === 'lewis') drawStyle = 'lewis'; } catch (e) { /* ignore */ }
+  function setDrawStyle(st) {
+    drawStyle = st;
+    try { localStorage.setItem(STYLE_KEY, st); } catch (e) { /* ignore */ }
+  }
   function loadProgress() {
     try {
       const p = JSON.parse(localStorage.getItem(STORE_KEY));
@@ -244,7 +252,7 @@
     if (q.kind === 'name') return 'Name this compound';
     if (q.kind === 'write') return 'Write the chemical formula for';
     if (q.kind === 'ion') return 'Draw the ion formed by';
-    return q.comp.ctype === 'ionic' ? 'Draw the dot-and-cross diagram for' : 'Draw the Lewis / dot-and-cross diagram for';
+    return q.comp.ctype === 'ionic' ? 'Draw the dot-and-cross (or Lewis dot) diagram for' : 'Draw the Lewis / dot-and-cross diagram for';
   }
 
   function renderQuestion() {
@@ -283,11 +291,11 @@
     void $('#qCard').offsetWidth;
     $('#qCard').classList.add('pop');
 
-    if (q.kind === 'ion') builder = new ShellBuilder($('#builder'), c, { level: q.level });
+    if (q.kind === 'ion') builder = new ShellBuilder($('#builder'), c, { level: q.level, style: drawStyle, onStyle: setDrawStyle });
     if (q.kind === 'draw') {
       const root = $('#builder');
       builder = c.ctype === 'ionic'
-        ? new IonicBuilder(root, c)
+        ? new IonicBuilder(root, c, { style: drawStyle, onStyle: setDrawStyle })
         : new LewisBuilder(root, c, { level: q.level });
     }
     const input = $('#ans');
@@ -419,10 +427,10 @@
     if (q.kind === 'draw' || q.kind === 'ion') h += `<div class="model-label">${correct ? 'Model answer' : 'Correct diagram'}:</div><div id="modelAnswer" class="model-answer"></div>`;
     h += `</div>`;
     fb.innerHTML = h;
-    if (q.kind === 'ion') new ShellBuilder($('#modelAnswer'), q.comp, { readOnly: true, preset: ShellBuilder.answerState(q.comp) });
+    if (q.kind === 'ion') new ShellBuilder($('#modelAnswer'), q.comp, { readOnly: true, preset: ShellBuilder.answerState(q.comp), style: builder.style });
     if (q.kind === 'draw') {
       const m = $('#modelAnswer');
-      if (q.comp.ctype === 'ionic') new IonicBuilder(m, q.comp, { readOnly: true, preset: IonicBuilder.answerState(q.comp) });
+      if (q.comp.ctype === 'ionic') new IonicBuilder(m, q.comp, { readOnly: true, preset: IonicBuilder.answerState(q.comp), style: builder.style });
       else new LewisBuilder(m, q.comp, { readOnly: true, preset: LewisBuilder.answerState(q.comp), style: builder ? builder.style : 'lines' });
     }
 

@@ -15,6 +15,22 @@ function markerSVG(x, y, type, cls = '') {
   return '';
 }
 
+/* Lewis dot positions: pairs on the 4 sides of the symbol (top, right, bottom, left) */
+function lewisSlotPos(i, cx, cy, d = 34) {
+  const side = Math.floor(i / 2), off = (i % 2 ? 1 : -1) * 9;
+  if (side === 0) return [cx + off, cy - d];
+  if (side === 1) return [cx + d, cy + off];
+  if (side === 2) return [cx + off, cy + d];
+  return [cx - d, cy + off];
+}
+
+function styleToggleHTML(style, shellLabel) {
+  return `<span class="tool-label">Style:</span>
+    <button type="button" class="tool ${style === 'shell' ? 'on' : ''}" data-style="shell">◎ ${shellLabel}</button>
+    <button type="button" class="tool ${style === 'lewis' ? 'on' : ''}" data-style="lewis"><b class="lw">:X:</b> Lewis dot</button>
+    <span class="tool-sep"></span>`;
+}
+
 /* ------------------------------------------------------------
    IONIC BUILDER
    ------------------------------------------------------------ */
@@ -24,6 +40,8 @@ class IonicBuilder {
     this.comp = comp;
     this.readOnly = !!opts.readOnly;
     this.onChange = opts.onChange || (() => {});
+    this.onStyle = opts.onStyle || (() => {});
+    this.style = opts.style === 'lewis' ? 'lewis' : 'shell';
     this.tool = 1; // 1 dot, 2 cross, 0 erase
     if (opts.preset) {
       this.cards = opts.preset;
@@ -47,6 +65,7 @@ class IonicBuilder {
   }
 
   slotPos(i) {
+    if (this.style === 'lewis') return lewisSlotPos(i, 100, 99);
     // 8 positions: pairs at top, right, bottom, left of the shell
     const base = [-90, -90, 0, 0, 90, 90, 180, 180][i];
     const off = i % 2 === 0 ? -15 : 15;
@@ -59,17 +78,19 @@ class IonicBuilder {
     const sym = this.comp.cards[ci].sym;
     const metal = this.comp.cards[ci].metal;
     let s = `<svg viewBox="0 0 220 200" class="ion-svg" role="img" aria-label="${sym} ion">`;
+    const lewis = this.style === 'lewis';
+    const bare = lewis && metal; // Lewis style: a metal ion is just its symbol and charge
     // brackets
-    s += `<path class="bracket" d="M38 30 h-12 v140 h12"/><path class="bracket" d="M162 30 h12 v140 h-12"/>`;
+    if (!bare) s += `<path class="bracket" d="M38 30 h-12 v140 h12"/><path class="bracket" d="M162 30 h12 v140 h-12"/>`;
     // shell
-    if (!metal) s += `<circle class="shell" cx="100" cy="100" r="52"/>`;
+    if (!metal && !lewis) s += `<circle class="shell" cx="100" cy="100" r="52"/>`;
     s += `<text class="ion-sym" x="100" y="111" text-anchor="middle">${sym}</text>`;
     // charge
     const ch = st.charge;
     const chTxt = ch === 0 ? (this.readOnly ? '' : '?') : (Math.abs(ch) > 1 ? Math.abs(ch) : '') + (ch > 0 ? '+' : '−');
-    s += `<text class="ion-charge ${ch === 0 ? 'unset' : ''}" x="180" y="34">${chTxt}</text>`;
+    s += `<text class="ion-charge ${ch === 0 ? 'unset' : ''}" x="${bare ? 126 : 180}" y="${bare ? 84 : 34}">${chTxt}</text>`;
     // coefficient
-    if (st.count > 1) s += `<text class="ion-coef" x="4" y="112">${st.count}</text>`;
+    if (st.count > 1) s += `<text class="ion-coef" x="${bare ? 46 : 4}" y="112">${st.count}</text>`;
     // slots
     for (let i = 0; i < (metal ? 0 : 8); i++) {
       const [x, y] = this.slotPos(i);
@@ -84,7 +105,7 @@ class IonicBuilder {
     const ro = this.readOnly;
     let h = `<div class="ionic-builder ${ro ? 'readonly' : ''}">`;
     if (!ro) {
-      h += `<div class="tool-row">
+      h += `<div class="tool-row">${styleToggleHTML(this.style, 'Dot &amp; cross (shell)')}
         <span class="tool-label">Pen:</span>
         <button type="button" class="tool ${this.tool === 1 ? 'on' : ''}" data-tool="1"><span class="sw-dot"></span> Dot</button>
         <button type="button" class="tool ${this.tool === 2 ? 'on' : ''}" data-tool="2"><span class="sw-cross">×</span> Cross</button>
@@ -122,9 +143,10 @@ class IonicBuilder {
 
   handle(e) {
     if (this.locked) return;
-    const t = e.target.closest('[data-tool],[data-act],[data-slot],[data-charge]');
+    const t = e.target.closest('[data-tool],[data-act],[data-slot],[data-charge],[data-style]');
     if (!t || !this.root.contains(t)) return;
     if (t.dataset.tool !== undefined) { this.tool = +t.dataset.tool; this.render(); return; }
+    if (t.dataset.style) { this.style = t.dataset.style; this.onStyle(this.style); this.render(); return; }
     const ci = t.dataset.card !== undefined ? +t.dataset.card : null;
     const act = t.dataset.act;
     if (act === 'clear') {
@@ -163,7 +185,7 @@ class IonicBuilder {
       if (!exp.metal) {
         if (total !== 8) {
           ok = false; msgs.push(`The ${el} ion should have a full outer shell of 8 electrons (you drew ${total}).`);
-        } else if (!((dots === exp.val && crosses === 8 - exp.val) || (crosses === exp.val && dots === 8 - exp.val))) {
+        } else if (this.style !== 'lewis' && !((dots === exp.val && crosses === 8 - exp.val) || (crosses === exp.val && dots === 8 - exp.val))) {
           ok = false; msgs.push(`Show where the ${el} ion’s electrons came from: ${exp.val} of its own with one symbol, ${8 - exp.val} gained from the metal with the other.`);
         }
       }
@@ -442,13 +464,17 @@ class ShellBuilder {
     this.readOnly = !!opts.readOnly;
     this.level = opts.level || 1;
     this.tool = 1;
+    this.style = opts.style === 'lewis' ? 'lewis' : 'shell';
+    this.onStyle = opts.onStyle || (() => {});
     if (opts.preset) {
       this.charge = opts.preset.charge;
       this.shells = opts.preset.shells.map(a => a.slice());
+      this.lewis = opts.preset.lewis.slice();
     } else {
       const n = this.level >= 3 ? 4 : comp.atom.length;
       this.charge = 0;
       this.shells = Array.from({ length: n }, (_, i) => Array(SHELL_CAP[i]).fill(0));
+      this.lewis = Array(8).fill(0); // Lewis style keeps its own valence-electron drawing
       if (this.level === 1) this.fillAtom();
     }
     if (!this.readOnly) root.addEventListener('click', e => this.handle(e));
@@ -467,12 +493,34 @@ class ShellBuilder {
       ShellBuilder.fill(arr, n, k => (!c.metal && i === last && k >= c.atom[i]) ? 2 : 1);
       return arr;
     });
-    return { charge: c.charge, shells };
+    const lewis = Array(8).fill(0);
+    if (!c.metal) ShellBuilder.fill(lewis, 8, k => k >= c.val ? 2 : 1);
+    return { charge: c.charge, shells, lewis };
   }
 
   fillAtom() {
     this.shells.forEach((sh, i) => { sh.fill(0); ShellBuilder.fill(sh, this.comp.atom[i] || 0, () => 1); });
+    this.lewis.fill(0);
+    ShellBuilder.fill(this.lewis, this.comp.val, () => 1);
     this.charge = 0;
+  }
+
+  lewisSVG() {
+    const B = 58;
+    const scale = this.readOnly ? 1.1 : 1.45;
+    const w = 2 * B + 60;
+    let s = `<svg viewBox="${-B - 12} ${-B - 30} ${w} ${2 * B + 46}" class="shell-svg" style="max-width:${Math.round(w * scale)}px" role="img" aria-label="${this.comp.sym} ion, Lewis dot">`;
+    s += `<path class="bracket" d="M${-B} ${-B} h-10 v${2 * B} h10"/><path class="bracket" d="M${B} ${-B} h10 v${2 * B} h-10"/>`;
+    s += `<text class="ion-sym" x="0" y="12" text-anchor="middle">${this.comp.sym}</text>`;
+    const ch = this.charge;
+    const chTxt = ch === 0 ? (this.readOnly ? '' : '?') : (Math.abs(ch) > 1 ? Math.abs(ch) : '') + (ch > 0 ? '+' : '−');
+    s += `<text class="ion-charge ${ch === 0 ? 'unset' : ''}" x="${B + 14}" y="${-B + 4}">${chTxt}</text>`;
+    this.lewis.forEach((v, k) => {
+      const [x, y] = lewisSlotPos(k, 0, 0);
+      if (!this.readOnly) s += `<circle class="slot ${v ? 'filled' : ''}" data-lewis="${k}" cx="${x}" cy="${y}" r="8.5"/>`;
+      s += markerSVG(x, y, v, 'nohit');
+    });
+    return s + '</svg>';
   }
 
   counts() { return this.shells.map(s => s.filter(Boolean).length); }
@@ -511,7 +559,7 @@ class ShellBuilder {
     const ro = this.readOnly;
     let h = `<div class="shell-builder ${ro ? 'readonly' : ''}">`;
     if (!ro) {
-      h += `<div class="tool-row">
+      h += `<div class="tool-row">${styleToggleHTML(this.style, 'Shell diagram')}
         <span class="tool-label">Pen:</span>
         <button type="button" class="tool ${this.tool === 1 ? 'on' : ''}" data-tool="1"><span class="sw-dot"></span> Dot</button>
         <button type="button" class="tool ${this.tool === 2 ? 'on' : ''}" data-tool="2"><span class="sw-cross">×</span> Cross</button>
@@ -521,7 +569,8 @@ class ShellBuilder {
       </div>`;
       if (this.level === 1) h += `<p class="help top">This is a neutral <b>${this.comp.name}</b> atom. Add or remove electrons to turn it into its ion, then choose the charge.</p>`;
     }
-    h += this.svg();
+    const lw = this.style === 'lewis';
+    h += lw ? this.lewisSVG() : this.svg();
     if (!ro) {
       h += `<div class="ctrl charge-row"><span>Charge:</span>`;
       [-3, -2, -1, 1, 2, 3].forEach(c => {
@@ -529,24 +578,32 @@ class ShellBuilder {
         h += `<button type="button" class="chg ${this.charge === c ? 'on' : ''}" data-charge="${c}">${lab}</button>`;
       });
       h += `</div>`;
-      if (this.level < 3) {
+      if (lw) {
+        if (this.level < 3) h += `<div class="ecount">Valence (outer) electrons drawn: <b>${this.lewis.filter(Boolean).length}</b></div>`;
+        h += `<p class="help">Lewis dot style: show only the <b>outer-shell</b> electrons around the symbol — no shells or inner electrons. Tap a small circle to place an electron.</p>`;
+      } else if (this.level < 3) {
         const c = this.counts();
         h += `<div class="ecount">Electrons per shell: <b>${c.join(', ')}</b> · total <b>${c.reduce((a, b) => a + b, 0)}</b>${this.level === 1 ? ` · protons: <b>${this.comp.z}</b>` : ''}</div>`;
       }
-      h += `<p class="help">Pick Dot or Cross, then tap a small circle on a shell to place an electron (tap again to remove it).${this.level >= 3 ? ' Leave shells you don’t need empty.' : ''}</p>`;
+      if (!lw) h += `<p class="help">Pick Dot or Cross, then tap a small circle on a shell to place an electron (tap again to remove it).${this.level >= 3 ? ' Leave shells you don’t need empty.' : ''}</p>`;
     } else {
-      h += `<div class="ecount">${ionSymbolHTML(this.comp)} · ${this.comp.ion.join(',')}</div>`;
+      h += `<div class="ecount">${ionSymbolHTML(this.comp)}${lw ? '' : ` · ${this.comp.ion.join(',')}`}</div>`;
     }
     this.root.innerHTML = h + `</div>`;
   }
 
   handle(e) {
     if (this.locked) return;
-    const t = e.target.closest('[data-tool],[data-act],[data-slot],[data-charge]');
+    const t = e.target.closest('[data-tool],[data-act],[data-slot],[data-charge],[data-lewis],[data-style]');
     if (!t || !this.root.contains(t)) return;
     if (t.dataset.tool !== undefined) { this.tool = +t.dataset.tool; this.render(); return; }
+    if (t.dataset.style) { this.style = t.dataset.style; this.onStyle(this.style); this.render(); return; }
     const act = t.dataset.act;
-    if (act === 'clear') { this.shells.forEach(sh => sh.fill(0)); this.charge = 0; }
+    if (act === 'clear') { this.shells.forEach(sh => sh.fill(0)); this.lewis.fill(0); this.charge = 0; }
+    else if (t.dataset.lewis !== undefined) {
+      const k = +t.dataset.lewis;
+      this.lewis[k] = (this.tool === 0 || this.lewis[k] === this.tool) ? 0 : this.tool;
+    }
     else if (act === 'atom') this.fillAtom();
     else if (t.dataset.charge !== undefined) { const c = +t.dataset.charge; this.charge = this.charge === c ? 0 : c; }
     else if (t.dataset.slot !== undefined) {
@@ -557,6 +614,7 @@ class ShellBuilder {
   }
 
   check() {
+    if (this.style === 'lewis') return this.checkLewis();
     const c = this.comp;
     const counts = this.counts();
     const exp = counts.map((_, i) => c.ion[i] || 0);
@@ -576,6 +634,23 @@ class ShellBuilder {
       msgs.push('The total is right, but check the arrangement: the first shell holds 2, the next shells up to 8, and inner shells fill first.');
     }
     return { ok: chargeOk && shellsOk, msgs };
+  }
+
+  checkLewis() {
+    const c = this.comp;
+    const n = this.lewis.filter(Boolean).length;
+    const want = c.metal ? 0 : 8;
+    const chargeOk = this.charge === c.charge;
+    const msgs = [];
+    if (!chargeOk) {
+      msgs.push(this.charge === 0 ? 'Choose a charge for the ion.' : `Check the charge — how many electrons does ${c.name} lose or gain?`);
+    }
+    if (n !== want) {
+      msgs.push(c.metal
+        ? `${cap(c.name)} has ${c.val} valence electron${c.val > 1 ? 's' : ''}. As a metal it <b>loses</b> them, so how many are left to draw?`
+        : `${cap(c.name)} has ${c.val} valence electrons and <b>gains</b> electrons until it has a full octet — check how many you drew (${n}).`);
+    }
+    return { ok: chargeOk && n === want, msgs };
   }
 
   lock() { this.locked = true; this.root.classList.add('locked'); }
