@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bond Quest – Ionic &amp; Molecular Compounds</title>
+  <meta name="description" content="Practise naming, writing formulas and drawing dot-and-cross / Lewis diagrams for ionic and molecular compounds.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚛️</text></svg>">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#" id="homeLink">
+      <span class="logo">⚛</span>
+      <span><b>Bond Quest</b><small>Ionic &amp; Molecular Compounds</small></span>
+    </a>
+    <div class="player" title="Your rank and total XP (saved in this browser)">
+      <span id="rankIcon" class="rank-icon">⚛️</span>
+      <div class="player-info">
+        <div id="rankTitle" class="rank-title">Atom Apprentice</div>
+        <div class="xpbar"><div id="xpFill"></div></div>
+        <div id="xpText" class="xp-text">0 XP</div>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- ================= HOME ================= -->
+    <section id="screen-home" class="screen active">
+      <div class="hero">
+        <h1>Master chemical bonding, one level at a time.</h1>
+        <p>Name compounds, write formulas and draw dot-and-cross / Lewis diagrams. Earn XP, build streaks and collect stars to unlock harder levels.</p>
+      </div>
+
+      <div class="setup">
+        <div class="setup-block">
+          <h2><span class="num">1</span> Which compounds?</h2>
+          <div class="seg" id="typeSel">
+            <button type="button" data-val="ionic"><span class="seg-ic">🧂</span>Ionic<small>metal + non-metal</small></button>
+            <button type="button" data-val="molecular"><span class="seg-ic">💧</span>Molecular<small>non-metal + non-metal</small></button>
+            <button type="button" data-val="both" class="on"><span class="seg-ic">⚗️</span>All<small>a mix of both</small></button>
+          </div>
+        </div>
+
+        <div class="setup-block">
+          <h2><span class="num">2</span> Which skill?</h2>
+          <div class="seg" id="skillSel">
+            <button type="button" data-val="all" class="on"><span class="seg-ic">🎯</span>All skills<small>a mix</small></button>
+            <button type="button" data-val="draw"><span class="seg-ic">✏️</span>Just drawing<small>dot &amp; cross / Lewis</small></button>
+            <button type="button" data-val="name"><span class="seg-ic">🏷️</span>Just naming<small>formula → name</small></button>
+            <button type="button" data-val="write"><span class="seg-ic">🔤</span>Just writing<small>name → formula</small></button>
+          </div>
+        </div>
+
+        <div class="setup-block">
+          <h2><span class="num">3</span> Choose your level</h2>
+          <div class="levels" id="levelCards"></div>
+        </div>
+
+        <button type="button" class="btn big primary" id="startBtn">Start ▶</button>
+      </div>
+
+      <div class="how">
+        <h3>How scoring works</h3>
+        <ul>
+          <li><b>5 questions</b> per level — different every time.</li>
+          <li>Correct first try = full points (Level 1: 100, Level 2: 150, Level 3: 200). Second try = half points.</li>
+          <li>🔥 <b>Streaks</b> add bonus points. 💡 Hints halve the points for that question.</li>
+          <li>Get <b>3 or more right</b> to earn stars ⭐ and unlock the next level. 5/5 = ⭐⭐⭐</li>
+          <li>The periodic table, Greek prefixes and polyatomic ion list are always free to use.</li>
+        </ul>
+        <button type="button" class="link-btn" id="resetBtn">Reset my progress</button>
+      </div>
+    </section>
+
+    <!-- ================= GAME ================= -->
+    <section id="screen-game" class="screen">
+      <div class="hud">
+        <div class="hud-left">
+          <span class="lvl-badge" id="hudLevel">Level 1</span>
+          <div class="pips" id="pips"></div>
+        </div>
+        <div class="hud-stats">
+          <span class="stat"><span class="stat-lab">Score</span><b id="hudScore">0</b></span>
+          <span class="stat streak" id="hudStreakWrap"><span class="stat-lab">Streak</span><b id="hudStreak">0</b>🔥</span>
+        </div>
+        <div class="hud-right">
+          <button type="button" class="btn small ref-btn" data-ref="prefixes">🔢 Greek prefixes</button>
+          <button type="button" class="btn small ref-btn" data-ref="poly">🧩 Polyatomic ions</button>
+          <button type="button" class="btn small ref-btn" data-ref="ions">± Ion charges</button>
+          <button type="button" class="btn small ghost" id="quitBtn">✕ Quit</button>
+        </div>
+      </div>
+
+      <div class="question-card" id="qCard"></div>
+
+      <details class="ptable-wrap" id="ptWrap" open>
+        <summary>Periodic table <span class="pt-sub">— hover or tap an element for details</span></summary>
+        <div class="pt-legend">
+          <span><i class="lg metal"></i>Metals</span>
+          <span><i class="lg metalloid"></i>Metalloids</span>
+          <span><i class="lg nonmetal"></i>Non-metals</span>
+          <span><i class="lg stair"></i>Metal / non-metal dividing line</span>
+          <span class="lg-note">Small number = valence (outer-shell) electrons</span>
+        </div>
+        <div class="pt-scroll"><div id="ptable" class="ptable"></div></div>
+        <div id="ptInfo" class="pt-info">Tap an element to see its group, valence electrons and usual ion.</div>
+      </details>
+    </section>
+
+    <!-- ================= RESULTS ================= -->
+    <section id="screen-results" class="screen">
+      <div class="results-card" id="resultsCard"></div>
+    </section>
+  </main>
+
+  <!-- ================= REFERENCE DRAWER ================= -->
+  <aside class="drawer" id="drawer" aria-hidden="true">
+    <div class="drawer-head">
+      <div class="drawer-tabs">
+        <button type="button" data-tab="prefixes">Greek prefixes</button>
+        <button type="button" data-tab="poly">Polyatomic ions</button>
+        <button type="button" data-tab="ions">Ion charges</button>
+      </div>
+      <button type="button" class="drawer-close" id="drawerClose" aria-label="Close">✕</button>
+    </div>
+    <div class="drawer-body" id="drawerBody"></div>
+  </aside>
+
+  <div class="toast" id="toast"></div>
+  <div id="fx"></div>
+
+  <footer class="foot">Bond Quest · progress is saved in this browser only</footer>
+
+  <script src="js/data.js"></script>
+  <script src="js/chem.js"></script>
+  <script src="js/diagrams.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
