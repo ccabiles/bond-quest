@@ -474,6 +474,7 @@ function explainLewis(mol) {
 }
 
 function hintFor(q) {
+  if (q.kind === 'props') return q.prop.hint;
   const c = q.comp;
   if (q.kind === 'name') {
     if (c.ctype === 'ionic') {

@@ -22,6 +22,13 @@ Students can:
   - **Level 1:** blank, with a reminder of how many electrons the neutral atom has.
   - **Level 2:** blank shells.
   - **Level 3:** 4 blank shells and no electron counts.
+- **Properties:** multiple-choice questions on the properties of ionic, simple molecular and giant covalent substances (salt, diamond, graphite and more): melting and boiling points, state at room temperature, electrical and heat conductivity, solubility, hardness and brittleness, lattices, bond type and strength. Questions use:
+  - structure diagrams (NaCl lattice, diamond, graphite layers, iodine molecules, electron transfer and sharing)
+  - experimental data tables and bar charts of melting/boiling points
+  - heating curves
+  - a conductivity-tester simulation (solid / molten / dissolved, with a particle view)
+  - a "hit it with a hammer" model comparing a brittle ionic crystal with graphite layers sliding
+  - Ionic / Molecular / All filters the questions.
 - **Shell or Lewis dot style:** ion drawing and ionic compound drawing both have a style switch.
   - **Shell:** dot-and-cross with the electron shells drawn.
   - **Lewis dot:** valence electrons around the symbol only, with no shells or core electrons.
@@ -47,6 +54,7 @@ Settings → Pages → Deploy from branch → `main` / root.
 | `js/data.js` | Elements, ions, prefixes, molecule structures, ranks |
 | `js/chem.js` | Compound generation, naming rules, answer checking, distractors, explanations |
 | `js/diagrams.js` | Interactive ionic dot-and-cross builder and Lewis structure builder |
+| `js/properties.js` | Properties mode: substance data, figures, charts, simulations and question bank |
 | `js/app.js` | Game flow, scoring, periodic table, reference drawer |
 
-To add or remove compounds, edit the lists in `js/data.js`.
+To add or remove compounds, edit the lists in `js/data.js`. Substance data and property questions are in `PROP_SUBS` and `PROP_FACTS` in `js/properties.js`.

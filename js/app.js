@@ -12,7 +12,7 @@
     2: { name: 'Reaction', icon: '⚡', desc: 'Type your answers · more ions, Greek prefixes, polyatomic ions' },
     3: { name: 'Catalyst', icon: '🔥', desc: 'Roman numerals · brackets · double & triple bonds' }
   };
-  const KIND_LABEL = { name: 'Naming', write: 'Formula writing', draw: 'Drawing', ion: 'Ion drawing' };
+  const KIND_LABEL = { name: 'Naming', write: 'Formula writing', draw: 'Drawing', ion: 'Ion drawing', props: 'Properties' };
 
   /* ---------------- persistence ---------------- */
   const STORE_KEY = 'bondquest.v1';
@@ -128,6 +128,7 @@
 
   function combos() {
     if (settings.skill === 'ion') return [{ t: 'ion', k: 'ion' }];
+    if (settings.skill === 'props') return [{ t: 'props', k: 'props' }];
     const types = settings.type === 'both' ? ['ionic', 'molecular'] : [settings.type];
     const kinds = settings.skill === 'all' ? ['name', 'write', 'draw'] : [settings.skill];
     const out = [];
@@ -136,6 +137,13 @@
   }
 
   function makeQuestion(level, t, k, avoid) {
+    if (k === 'props') {
+      const p = makePropsQuestion(level, settings.type, avoid);
+      return {
+        kind: 'props', level, prop: p, comp: { formula: p.key, name: p.summary, ctype: 'props' },
+        mc: true, options: shuffle([p.a, ...p.d]), correctOpt: p.a, attempts: 0, hint: false, done: false
+      };
+    }
     let pool = poolFor(t, k, level).filter(c => !avoid.has(c.formula));
     if (!pool.length) pool = poolFor(t, k, level);
     const comp = pick(pool);
@@ -242,6 +250,7 @@
 
   function subjectHTML(q) {
     const c = q.comp;
+    if (q.kind === 'props') return `<div class="q-subject stem">${q.prop.stem}</div><div id="qFigure" class="q-figure ${q.prop.figure || q.prop.mount ? '' : 'empty'}">${q.prop.figure || ''}</div>`;
     if (q.kind === 'name') return `<div class="q-subject formula">${fmtHTML(c.formula)}</div>`;
     if (q.kind === 'write') return `<div class="q-subject name">${cap(c.name)}</div>`;
     if (q.kind === 'ion') return `<div class="q-subject name">${cap(c.name)} <span class="sub-f">${c.sym}</span></div>`;
@@ -249,6 +258,7 @@
   }
 
   function promptText(q) {
+    if (q.kind === 'props') return q.prop.mount ? '🧪 Simulation — try it, then answer' : q.prop.figure ? 'Look at the evidence, then answer' : 'Choose the best answer';
     if (q.kind === 'name') return 'Name this compound';
     if (q.kind === 'write') return 'Write the chemical formula for';
     if (q.kind === 'ion') return 'Draw the ion formed by';
@@ -262,7 +272,7 @@
     let h = `<div class="q-meta">
       <span class="chip">${G.practice ? `Question ${G.idx + 1}` : `Question ${G.idx + 1} of ${G.qs.length}`}</span>
       <span class="chip kind-${q.kind}">${KIND_LABEL[q.kind]}</span>
-      ${q.kind === 'ion' ? '' : q.level === 1 || q.kind === 'draw' ? `<span class="chip ctype">${c.ctype === 'ionic' ? 'Ionic' : 'Molecular'}</span>` : ''}
+      ${q.kind === 'ion' || q.kind === 'props' ? '' : q.level === 1 || q.kind === 'draw' ? `<span class="chip ctype">${c.ctype === 'ionic' ? 'Ionic' : 'Molecular'}</span>` : ''}
       <span class="chip pts">${G.practice ? `Level ${q.level} · ` : ''}${BASE_POINTS[q.level]} pts</span>
     </div>
     <h2 class="q-prompt">${promptText(q)}</h2>
@@ -270,7 +280,7 @@
     <div class="q-answer" id="qAnswer">`;
 
     if (q.mc) {
-      h += `<div class="mc-grid">` + q.options.map((o, i) =>
+      h += `<div class="mc-grid ${q.options.some(o => o.length > 42) ? 'long' : ''}">` + q.options.map((o, i) =>
         `<button type="button" class="opt" data-opt="${i}">${q.kind === 'write' ? fmtHTML(o) : cap(o)}</button>`).join('') + `</div>`;
     } else if (q.kind === 'name') {
       h += `<input id="ans" class="ans-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type the name, e.g. sodium chloride">`;
@@ -291,6 +301,7 @@
     void $('#qCard').offsetWidth;
     $('#qCard').classList.add('pop');
 
+    if (q.kind === 'props' && q.prop.mount) q.prop.mount($('#qFigure'));
     if (q.kind === 'ion') builder = new ShellBuilder($('#builder'), c, { level: q.level, style: drawStyle, onStyle: setDrawStyle });
     if (q.kind === 'draw') {
       const root = $('#builder');
@@ -336,7 +347,7 @@
       res.msg = res.msgs.map(m => `• ${m}`).join('<br>');
     } else if (q.mc) {
       res = { ok: value === q.correctOpt };
-      if (!res.ok) res.msg = q.kind === 'name' ? 'Not that one. ' + (q.comp.ctype === 'ionic'
+      if (!res.ok) res.msg = q.kind === 'props' ? 'Not quite — look at the evidence again and think about which particles are present and how strongly they are held.' : q.kind === 'name' ? 'Not that one. ' + (q.comp.ctype === 'ionic'
         ? 'Remember: positive ion first, negative ion ends in -ide, no prefixes.'
         : 'Remember: Greek prefixes, no mono- on the first element, -ide ending.')
         : 'Not that one. ' + (q.comp.ctype === 'ionic' ? 'Check that the charges cancel out.' : 'Use the prefixes to count each atom.');
@@ -373,6 +384,7 @@
   function explanation(q) {
     const c = q.comp;
     if (q.kind === 'ion') return explainIon(c);
+    if (q.kind === 'props') return q.prop.ex;
     if (q.kind === 'draw') return c.ctype === 'ionic' ? explainIonicDraw(c) : explainLewis(c);
     return c.ctype === 'ionic' ? explainIonic(c) : explainMolecular(c);
   }
@@ -380,6 +392,7 @@
   function answerHTML(q) {
     if (q.kind === 'name') return cap(q.comp.name);
     if (q.kind === 'write') return `<span class="formula">${fmtHTML(q.comp.formula)}</span>`;
+    if (q.kind === 'props') return q.correctOpt;
     if (q.kind === 'ion') return `${ionSymbolHTML(q.comp)} (${q.comp.ion.join(',')})`;
     return `${cap(q.comp.name)} (${fmtHTML(q.comp.formula)})`;
   }
@@ -521,7 +534,7 @@
     const right = done.filter(q => q.correct).length;
     const acc = done.length ? Math.round(100 * right / done.length) : 0;
     const missed = done.filter(q => !q.correct);
-    const byKind = ['name', 'write', 'draw', 'ion'].map(k => {
+    const byKind = ['name', 'write', 'draw', 'ion', 'props'].map(k => {
       const d = done.filter(q => q.kind === k);
       return d.length ? `<div><b>${d.filter(q => q.correct).length}/${d.length}</b><span>${KIND_LABEL[k]}</span></div>` : '';
     }).join('');
