@@ -27,9 +27,10 @@
     try { localStorage.setItem(STORE_KEY, JSON.stringify(progress)); } catch (e) { /* ignore */ }
   }
   let progress = loadProgress();
-  const settings = { type: 'both', skill: 'all', level: 1 };
+  const settings = { mode: 'challenge', type: 'both', skill: 'all', level: 1 };
 
   function unlocked(level) { return level === 1 || progress.stars[level - 1] >= 1; }
+  function available(level) { return settings.mode === 'practice' || unlocked(level); }
 
   /* ---------------- rank / XP ---------------- */
   function rankFor(xp) {
@@ -56,10 +57,10 @@
 
   /* ---------------- home ---------------- */
   function renderLevels() {
-    if (!unlocked(settings.level)) settings.level = 1;
+    if (!available(settings.level)) settings.level = 1;
     $('#levelCards').innerHTML = [1, 2, 3].map(l => {
       const info = LEVEL_INFO[l];
-      const lock = !unlocked(l);
+      const lock = !available(l);
       const stars = progress.stars[l];
       return `<button type="button" class="level-card ${settings.level === l ? 'on' : ''} ${lock ? 'locked' : ''}" data-level="${l}" ${lock ? 'aria-disabled="true"' : ''}>
         <div class="lc-top"><span class="lc-icon">${lock ? '🔒' : info.icon}</span><span class="lc-num">Level ${l}</span></div>
@@ -69,7 +70,7 @@
         ${progress.best[l] ? `<div class="lc-best">Best: ${progress.best[l]} pts</div>` : ''}
       </button>`;
     }).join('');
-    $('#startBtn').textContent = `Start Level ${settings.level} ▶`;
+    $('#startBtn').textContent = settings.mode === 'practice' ? `Start practising · Level ${settings.level} ▶` : `Start Level ${settings.level} ▶`;
   }
 
   function bindSeg(sel, key) {
@@ -78,8 +79,10 @@
       if (!b) return;
       settings[key] = b.dataset.val;
       $$(sel + ' button').forEach(x => x.classList.toggle('on', x === b));
+      if (key === 'mode') renderLevels();
     });
   }
+  bindSeg('#modeSel', 'mode');
   bindSeg('#typeSel', 'type');
   bindSeg('#skillSel', 'skill');
 
@@ -87,11 +90,11 @@
     const b = e.target.closest('.level-card');
     if (!b) return;
     const l = +b.dataset.level;
-    if (!unlocked(l)) { toast(`Score at least 3/5 on Level ${l - 1} to unlock Level ${l}.`); return; }
+    if (!available(l)) { toast(`Score at least 3/5 on Level ${l - 1} to unlock Level ${l}.`); return; }
     settings.level = l;
     renderLevels();
   });
-  $('#startBtn').addEventListener('click', () => startLevel(settings.level));
+  $('#startBtn').addEventListener('click', () => settings.mode === 'practice' ? startPractice(settings.level) : startLevel(settings.level));
   $('#homeLink').addEventListener('click', e => { e.preventDefault(); goHome(); });
   $('#resetBtn').addEventListener('click', () => {
     if (confirm('Reset all your XP, stars and unlocked levels?')) {
@@ -113,36 +116,53 @@
     return (ctype === 'ionic' ? IONIC_COMPOUNDS : MOLECULAR_COMPOUNDS).filter(c => c.level === level);
   }
 
-  function buildRound(level) {
+  function combos() {
     const types = settings.type === 'both' ? ['ionic', 'molecular'] : [settings.type];
     const kinds = settings.skill === 'all' ? ['name', 'write', 'draw'] : [settings.skill];
-    const combos = [];
-    types.forEach(t => kinds.forEach(k => combos.push({ t, k })));
-    let seq = [];
-    while (seq.length < QUESTIONS_PER_LEVEL) seq = seq.concat(shuffle(combos));
-    seq = shuffle(seq.slice(0, QUESTIONS_PER_LEVEL));
+    const out = [];
+    types.forEach(t => kinds.forEach(k => out.push({ t, k })));
+    return out;
+  }
 
+  function makeQuestion(level, t, k, avoid) {
+    let pool = poolFor(t, k, level).filter(c => !avoid.has(c.formula));
+    if (!pool.length) pool = poolFor(t, k, level);
+    const comp = pick(pool);
+    const q = { kind: k, comp, level, mc: level === 1 && k !== 'draw', attempts: 0, hint: false, done: false };
+    if (q.mc) {
+      let correct, wrong;
+      if (k === 'name') {
+        correct = comp.name;
+        wrong = comp.ctype === 'ionic' ? ionicNameDistractors(comp) : molecularNameDistractors(comp);
+      } else {
+        correct = comp.formula;
+        wrong = comp.ctype === 'ionic' ? ionicFormulaDistractors(comp) : molecularFormulaDistractors(comp);
+      }
+      q.correctOpt = correct;
+      q.options = shuffle([correct, ...wrong]);
+    }
+    return q;
+  }
+
+  function buildRound(level) {
+    const cs = combos();
+    let seq = [];
+    while (seq.length < QUESTIONS_PER_LEVEL) seq = seq.concat(shuffle(cs));
+    seq = shuffle(seq.slice(0, QUESTIONS_PER_LEVEL));
     const used = new Set();
     return seq.map(({ t, k }) => {
-      let pool = poolFor(t, k, level).filter(c => !used.has(c.formula));
-      if (!pool.length) pool = poolFor(t, k, level);
-      const comp = pick(pool);
-      used.add(comp.formula);
-      const q = { kind: k, comp, level, mc: level === 1 && k !== 'draw', attempts: 0, hint: false, done: false };
-      if (q.mc) {
-        let correct, wrong;
-        if (k === 'name') {
-          correct = comp.name;
-          wrong = comp.ctype === 'ionic' ? ionicNameDistractors(comp) : molecularNameDistractors(comp);
-        } else {
-          correct = comp.formula;
-          wrong = comp.ctype === 'ionic' ? ionicFormulaDistractors(comp) : molecularFormulaDistractors(comp);
-        }
-        q.correctOpt = correct;
-        q.options = shuffle([correct, ...wrong]);
-      }
+      const q = makeQuestion(level, t, k, used);
+      used.add(q.comp.formula);
       return q;
     });
+  }
+
+  /* Continuous practice: deal question types evenly, avoid recent repeats */
+  function nextPracticeQuestion() {
+    if (!G.deck || !G.deck.length) G.deck = shuffle(combos());
+    const { t, k } = G.deck.pop();
+    const recent = new Set(G.qs.slice(-12).map(q => q.comp.formula));
+    return makeQuestion(G.level, t, k, recent);
   }
 
   /* ---------------- game ---------------- */
@@ -150,16 +170,57 @@
   let builder = null;
 
   function startLevel(level) {
-    G = { level, qs: buildRound(level), idx: 0, score: 0, streak: 0, bestStreak: 0 };
-    $('#hudLevel').textContent = `Level ${level} · ${LEVEL_INFO[level].name}`;
+    G = { level, qs: buildRound(level), idx: 0, score: 0, streak: 0, bestStreak: 0, practice: false };
+    beginGame();
+  }
+
+  function startPractice(level) {
+    G = { level, qs: [], idx: 0, score: 0, streak: 0, bestStreak: 0, practice: true, xpStart: progress.xp };
+    G.qs.push(nextPracticeQuestion());
+    beginGame();
+  }
+
+  function beginGame() {
+    $('#practiceLv').hidden = !G.practice;
+    $('#quitBtn').textContent = G.practice ? '■ End practice' : '✕ Quit';
+    updateLevelBadge();
     show('screen-game');
     renderQuestion();
   }
+
+  function updateLevelBadge() {
+    $('#hudLevel').textContent = G.practice ? `Practice · Level ${G.level}` : `Level ${G.level} · ${LEVEL_INFO[G.level].name}`;
+    $$('#practiceLv button').forEach(b => b.classList.toggle('on', +b.dataset.plv === G.level));
+  }
+
+  $('#practiceLv').addEventListener('click', e => {
+    const b = e.target.closest('[data-plv]');
+    if (!b || !G || !G.practice) return;
+    const lv = +b.dataset.plv;
+    if (lv === G.level) return;
+    G.level = lv;
+    settings.level = lv;
+    updateLevelBadge();
+    const q = G.qs[G.idx];
+    if (!q.done && q.attempts === 0 && !q.hint) {
+      G.qs[G.idx] = nextPracticeQuestion();
+      renderQuestion();
+      toast(`Switched to Level ${lv}.`);
+    } else {
+      toast(`The next question will be Level ${lv}.`);
+    }
+  });
 
   function renderHUD() {
     $('#hudScore').textContent = G.score;
     $('#hudStreak').textContent = G.streak;
     $('#hudStreakWrap').classList.toggle('hot', G.streak >= 2);
+    if (G.practice) {
+      const done = G.qs.filter(q => q.done);
+      const right = done.filter(q => q.correct).length;
+      $('#pips').innerHTML = `<span class="p-stats"><span>Answered <b>${done.length}</b></span><span>Correct <b>${right}</b></span>${done.length ? `<span>Accuracy <b>${Math.round(100 * right / done.length)}%</b></span>` : ''}</span>`;
+      return;
+    }
     $('#pips').innerHTML = G.qs.map((q, i) => {
       let c = '';
       if (q.done) c = q.correct ? 'right' : 'wrong';
@@ -186,10 +247,10 @@
     const c = q.comp;
     builder = null;
     let h = `<div class="q-meta">
-      <span class="chip">Question ${G.idx + 1} of ${G.qs.length}</span>
+      <span class="chip">${G.practice ? `Question ${G.idx + 1}` : `Question ${G.idx + 1} of ${G.qs.length}`}</span>
       <span class="chip kind-${q.kind}">${KIND_LABEL[q.kind]}</span>
-      ${G.level === 1 || q.kind === 'draw' ? `<span class="chip ctype">${c.ctype === 'ionic' ? 'Ionic' : 'Molecular'}</span>` : ''}
-      <span class="chip pts">${BASE_POINTS[G.level]} pts</span>
+      ${q.level === 1 || q.kind === 'draw' ? `<span class="chip ctype">${c.ctype === 'ionic' ? 'Ionic' : 'Molecular'}</span>` : ''}
+      <span class="chip pts">${G.practice ? `Level ${q.level} · ` : ''}${BASE_POINTS[q.level]} pts</span>
     </div>
     <h2 class="q-prompt">${promptText(q)}</h2>
     ${subjectHTML(q)}
@@ -221,7 +282,7 @@
       const root = $('#builder');
       builder = c.ctype === 'ionic'
         ? new IonicBuilder(root, c)
-        : new LewisBuilder(root, c, { level: G.level });
+        : new LewisBuilder(root, c, { level: q.level });
     }
     const input = $('#ans');
     if (input) {
@@ -315,17 +376,25 @@
     if (correct) {
       let mult = q.attempts === 1 ? 1 : 0.5;
       if (q.hint) mult *= 0.5;
-      pts = Math.round(BASE_POINTS[G.level] * mult);
+      pts = Math.round(BASE_POINTS[q.level] * mult);
       if (q.attempts === 1) {
         G.streak++;
         G.bestStreak = Math.max(G.bestStreak, G.streak);
-        if (G.streak >= 2) { q.bonus = 25 * (G.streak - 1) * G.level; pts += q.bonus; }
+        if (G.streak >= 2) { q.bonus = 25 * Math.min(G.streak - 1, 8) * q.level; pts += q.bonus; }
       }
       G.score += pts;
       floatPoints(`+${pts}`);
       if (G.streak >= 3) burst(18);
     }
     q.pts = pts;
+    if (G.practice && pts) {
+      const before = rankFor(progress.xp).r;
+      progress.xp += pts;
+      saveProgress();
+      updatePlayer();
+      const after = rankFor(progress.xp).r;
+      if (after !== before) { toast(`${after.icon} Rank up! You are now a <b>${after.title}</b>.`); burst(60); }
+    }
 
     // lock inputs
     $$('#qAnswer input, #qAnswer button.opt').forEach(el => { el.disabled = true; });
@@ -348,8 +417,10 @@
       else new LewisBuilder(m, q.comp, { readOnly: true, preset: LewisBuilder.answerState(q.comp), style: builder ? builder.style : 'lines' });
     }
 
-    const last = G.idx === G.qs.length - 1;
-    $('#qActions').innerHTML = `<button type="button" class="btn primary" id="nextBtn">${last ? 'See results 🏁' : 'Next question ▶'}</button>`;
+    const last = !G.practice && G.idx === G.qs.length - 1;
+    $('#qActions').innerHTML = (G.practice ? `<button type="button" class="btn ghost" id="endBtn">■ End practice</button>` : '') +
+      `<button type="button" class="btn primary" id="nextBtn">${last ? 'See results 🏁' : 'Next question ▶'}</button>`;
+    if (G.practice) $('#endBtn').addEventListener('click', showPracticeResults);
     $('#nextBtn').addEventListener('click', nextQuestion);
     setTimeout(() => $('#nextBtn') && $('#nextBtn').focus({ preventScroll: true }), 50);
     renderHUD();
@@ -357,11 +428,22 @@
   }
 
   function nextQuestion() {
+    if (G.practice) {
+      G.qs.push(nextPracticeQuestion());
+      G.idx++;
+      renderQuestion();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
     if (G.idx < G.qs.length - 1) { G.idx++; renderQuestion(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
     else showResults();
   }
 
   $('#quitBtn').addEventListener('click', () => {
+    if (G && G.practice) {
+      if (G.qs.some(q => q.done)) showPracticeResults(); else goHome();
+      return;
+    }
     if (!G || G.qs.every(q => !q.done) || confirm('Quit this level? Your score for this round will be lost.')) goHome();
   });
 
@@ -415,6 +497,49 @@
     const nb = $('#nextLvlBtn');
     if (nb) nb.addEventListener('click', () => { settings.level = lvl + 1; startLevel(lvl + 1); });
     if (stars >= 1) setTimeout(() => burst(stars === 3 ? 120 : 50), 300);
+  }
+
+  function showPracticeResults() {
+    const done = G.qs.filter(q => q.done);
+    const right = done.filter(q => q.correct).length;
+    const acc = done.length ? Math.round(100 * right / done.length) : 0;
+    const missed = done.filter(q => !q.correct);
+    const byKind = ['name', 'write', 'draw'].map(k => {
+      const d = done.filter(q => q.kind === k);
+      return d.length ? `<div><b>${d.filter(q => q.correct).length}/${d.length}</b><span>${KIND_LABEL[k]}</span></div>` : '';
+    }).join('');
+    let h = `<div class="res-head">
+      <div class="res-level">Continuous practice</div>
+      <h1>${done.length >= 10 && acc >= 80 ? 'Fantastic session! 🎉' : 'Nice practising!'}</h1>
+      <div class="res-stats">
+        <div><b>${done.length}</b><span>questions answered</span></div>
+        <div><b>${acc}%</b><span>accuracy</span></div>
+        <div><b>+${progress.xp - G.xpStart}</b><span>XP earned</span></div>
+        <div><b>${G.bestStreak}🔥</b><span>best streak</span></div>
+      </div>
+      <div class="res-stats">${byKind}</div>
+    </div>`;
+    if (missed.length) {
+      h += `<div class="review"><h3>Worth another look</h3>`;
+      missed.forEach(q => {
+        h += `<div class="rv no"><span class="rv-ic">✗</span>
+          <div class="rv-body"><div class="rv-q">${KIND_LABEL[q.kind]} (Level ${q.level}): ${q.kind === 'name' ? fmtHTML(q.comp.formula) : cap(q.comp.name)}</div>
+          <div class="rv-a">Answer: <b>${answerHTML(q)}</b>${q.given ? ` · you said: <i>${escapeHTML(q.given)}</i>` : ''}</div></div></div>`;
+      });
+      h += `</div>`;
+    } else if (done.length) {
+      h += `<div class="banner unlock">Every question correct — brilliant!</div>`;
+    }
+    h += `<div class="res-actions">
+      <button type="button" class="btn primary" id="againBtn">↻ Keep practising</button>
+      <button type="button" class="btn ghost" id="homeBtn">⚙ Change focus</button>
+    </div>`;
+    $('#resultsCard').innerHTML = h;
+    show('screen-results');
+    closeDrawer();
+    const lvl = G.level;
+    $('#againBtn').addEventListener('click', () => startPractice(lvl));
+    $('#homeBtn').addEventListener('click', goHome);
   }
 
   function escapeHTML(s) {

@@ -34,7 +34,15 @@
 
       <div class="setup">
         <div class="setup-block">
-          <h2><span class="num">1</span> Which compounds?</h2>
+          <h2><span class="num">1</span> How do you want to play?</h2>
+          <div class="seg mode-seg" id="modeSel">
+            <button type="button" data-val="challenge" class="on"><span class="seg-ic">🏆</span>Challenge<small>5 questions per level · earn stars &amp; unlock levels</small></button>
+            <button type="button" data-val="practice"><span class="seg-ic">♾️</span>Continuous practice<small>endless questions at any level · stop whenever you like</small></button>
+          </div>
+        </div>
+
+        <div class="setup-block">
+          <h2><span class="num">2</span> Which compounds?</h2>
           <div class="seg" id="typeSel">
             <button type="button" data-val="ionic"><span class="seg-ic">🧂</span>Ionic<small>metal + non-metal</small></button>
             <button type="button" data-val="molecular"><span class="seg-ic">💧</span>Molecular<small>non-metal + non-metal</small></button>
@@ -43,7 +51,7 @@
         </div>
 
         <div class="setup-block">
-          <h2><span class="num">2</span> Which skill?</h2>
+          <h2><span class="num">3</span> Which skill?</h2>
           <div class="seg" id="skillSel">
             <button type="button" data-val="all" class="on"><span class="seg-ic">🎯</span>All skills<small>a mix</small></button>
             <button type="button" data-val="draw"><span class="seg-ic">✏️</span>Just drawing<small>dot &amp; cross / Lewis</small></button>
@@ -53,7 +61,7 @@
         </div>
 
         <div class="setup-block">
-          <h2><span class="num">3</span> Choose your level</h2>
+          <h2><span class="num">4</span> Choose your level</h2>
           <div class="levels" id="levelCards"></div>
         </div>
 
@@ -66,6 +74,7 @@
           <li><b>5 questions</b> per level — different every time.</li>
           <li>Correct first try = full points (Level 1: 100, Level 2: 150, Level 3: 200). Second try = half points.</li>
           <li>🔥 <b>Streaks</b> add bonus points. 💡 Hints halve the points for that question.</li>
+          <li><b>Continuous practice</b>: answer as many questions as you like at any level. Your points still count toward XP, but stars are only earned in Challenge mode.</li>
           <li>Get <b>3 or more right</b> to earn stars ⭐ and unlock the next level. 5/5 = ⭐⭐⭐</li>
           <li>The periodic table, Greek prefixes and polyatomic ion list are always free to use.</li>
         </ul>
@@ -78,6 +87,9 @@
       <div class="hud">
         <div class="hud-left">
           <span class="lvl-badge" id="hudLevel">Level 1</span>
+          <span class="practice-lv" id="practiceLv" hidden>
+            <button type="button" data-plv="1">L1</button><button type="button" data-plv="2">L2</button><button type="button" data-plv="3">L3</button>
+          </span>
           <div class="pips" id="pips"></div>
         </div>
         <div class="hud-stats">

@@ -193,12 +193,19 @@ class LewisBuilder {
     this.helper = opts.helper !== undefined ? opts.helper : this.level === 1;
     this.onChange = opts.onChange || (() => {});
     this.bonds = opts.preset ? opts.preset.bonds.slice() : mol.edges.map(() => 0);
-    this.lp = opts.preset ? opts.preset.lp.slice() : mol.atoms.map(() => 0);
     this.markers = this.twoColour();
+    // each atom gets electron "spots" around it: 2 per free direction
+    this.dirs = mol.atoms.map((_, i) => {
+      const used = this.neighbourAngles(i);
+      // 4 directions (8 spots) for every atom except H, so the spots never give the answer away
+      return this.pickAngles(used, mol.atoms[i][0] === 'H' ? 1 : 4, [0, 90, 180, 270, 45, 135, 225, 315]);
+    });
+    this.es = this.dirs.map(d => Array(d.length * 2).fill(0));
+    if (opts.preset) opts.preset.lp.forEach((n, i) => { for (let k = 0; k < 2 * n; k++) this.es[i][k] = 1; });
     if (!this.readOnly) {
       root.addEventListener('click', e => this.handle(e, 1));
       root.addEventListener('contextmenu', e => {
-        if (e.target.closest('[data-edge],[data-atom]')) { e.preventDefault(); this.handle(e, -1); }
+        if (e.target.closest('[data-edge],[data-atom],[data-es]')) { e.preventDefault(); this.handle(e, -1); }
       });
     }
     this.render();
@@ -261,12 +268,19 @@ class LewisBuilder {
   electronsAround(i) {
     let s = 0;
     this.mol.edges.forEach(([a, b], k) => { if (a === i || b === i) s += 2 * this.bonds[k]; });
-    return s + 2 * this.lp[i];
+    return s + this.nonBonding(i);
+  }
+
+  nonBonding(i) { return this.es[i].reduce((a, b) => a + b, 0); }
+
+  unpaired(i) {
+    for (let d = 0; d < this.dirs[i].length; d++) if (this.es[i][2 * d] !== this.es[i][2 * d + 1]) return true;
+    return false;
   }
 
   totals() {
     const total = this.mol.atoms.reduce((s, a) => s + valenceElectrons(a[0]), 0);
-    const used = 2 * this.bonds.reduce((a, b) => a + b, 0) + 2 * this.lp.reduce((a, b) => a + b, 0);
+    const used = 2 * this.bonds.reduce((a, b) => a + b, 0) + this.mol.atoms.reduce((a, _, i) => a + this.nonBonding(i), 0);
     return { total, used };
   }
 
@@ -315,20 +329,22 @@ class LewisBuilder {
     // atoms + lone pairs
     atoms.forEach(([el, x, y], i) => {
       const used = this.neighbourAngles(i);
-      const lpAngles = this.pickAngles(used, this.lp[i], [0, 90, 180, 270, 45, 135, 225, 315]);
       s += `<g class="atom ${this.readOnly ? '' : 'editable'}" ${this.readOnly ? '' : `data-atom="${i}"`}>`;
       s += `<circle class="atom-bg" cx="${x}" cy="${y}" r="19"/>`;
       s += `<text class="atom-sym" x="${x}" y="${y + 8}" text-anchor="middle">${el}</text></g>`;
-      lpAngles.forEach(deg => {
+      const filledDirs = [];
+      this.dirs[i].forEach((deg, d) => {
         const a = deg * Math.PI / 180;
-        const cx = x + 31 * Math.cos(a), cy = y + 31 * Math.sin(a);
-        const qx = -Math.sin(a) * 6, qy = Math.cos(a) * 6;
-        if (dc) {
-          s += markerSVG(cx + qx, cy + qy, this.markers[i], 'nohit') + markerSVG(cx - qx, cy - qy, this.markers[i], 'nohit');
-        } else {
-          s += `<circle class="lp-dot" cx="${cx + qx}" cy="${cy + qy}" r="3.4"/><circle class="lp-dot" cx="${cx - qx}" cy="${cy - qy}" r="3.4"/>`;
-        }
+        const cx = x + 32 * Math.cos(a), cy = y + 32 * Math.sin(a);
+        const qx = -Math.sin(a) * 7, qy = Math.cos(a) * 7;
+        if (this.es[i][2 * d] || this.es[i][2 * d + 1]) filledDirs.push(deg);
+        [[cx + qx, cy + qy], [cx - qx, cy - qy]].forEach(([ex, ey], k) => {
+          const on = this.es[i][2 * d + k];
+          if (!this.readOnly) s += `<circle class="e-spot ${on ? 'on' : ''}" data-es="${i}:${2 * d + k}" cx="${ex}" cy="${ey}" r="6.5"/>`;
+          if (on) s += dc ? markerSVG(ex, ey, this.markers[i], 'nohit') : `<circle class="lp-dot" cx="${ex}" cy="${ey}" r="3.6"/>`;
+        });
       });
+      const lpAngles = this.readOnly ? filledDirs : this.dirs[i];
       if (this.helper && !this.readOnly) {
         const target = el === 'H' ? 2 : 8;
         const n = this.electronsAround(i);
@@ -357,32 +373,39 @@ class LewisBuilder {
       </div>`;
     }
     h += this.svg();
-    if (!ro) h += `<p class="help">Tap the <b>gap between two atoms</b> to add a bond (tap again → double → triple → none). Tap an <b>atom</b> to add a lone pair (cycles 0–4). Right-click to go back one.</p>`;
+    if (!ro) h += `<p class="help">Tap the <b>gap between two atoms</b> to add a bond (tap again → double → triple → none). Tap a <b>small circle</b> next to an atom to place or remove a single non-bonding electron (or tap the atom itself to add the next one). Right-click to go back one.</p>`;
     h += `</div>`;
     this.root.innerHTML = h;
   }
 
   handle(e, dir) {
     if (this.locked) return;
-    const t = e.target.closest('[data-edge],[data-atom],[data-style],[data-act]');
+    const t = e.target.closest('[data-edge],[data-atom],[data-es],[data-style],[data-act]');
     if (!t || !this.root.contains(t)) return;
     if (t.dataset.style) { this.style = t.dataset.style; this.render(); return; }
     if (t.dataset.act === 'helper') { this.helper = t.querySelector('input') ? !this.helper : t.checked; this.render(); return; }
     if (t.dataset.act === 'reset') {
-      this.bonds = this.bonds.map(() => 0); this.lp = this.lp.map(() => 0);
+      this.bonds = this.bonds.map(() => 0); this.es = this.es.map(a => a.map(() => 0));
     } else if (t.dataset.edge !== undefined) {
       const k = +t.dataset.edge;
       this.bonds[k] = (this.bonds[k] + dir + 4) % 4;
     } else if (t.dataset.atom !== undefined) {
       const i = +t.dataset.atom;
-      this.lp[i] = (this.lp[i] + dir + 5) % 5;
+      const arr = this.es[i];
+      if (dir > 0) { const k = arr.indexOf(0); if (k >= 0) arr[k] = 1; }
+      else { const k = arr.lastIndexOf(1); if (k >= 0) arr[k] = 0; }
+    } else if (t.dataset.es !== undefined) {
+      const [i, k] = t.dataset.es.split(':').map(Number);
+      this.es[i][k] = dir > 0 ? 1 - this.es[i][k] : 0;
     }
     this.render();
     this.onChange();
   }
 
   check() {
-    const ok = this.mol.edges.every((ed, k) => ed[2] === this.bonds[k]) && this.mol.lp.every((n, i) => n === this.lp[i]);
+    const countsOk = this.mol.edges.every((ed, k) => ed[2] === this.bonds[k]) && this.mol.lp.every((n, i) => 2 * n === this.nonBonding(i));
+    const pairedOk = this.mol.atoms.every((_, i) => !this.unpaired(i));
+    const ok = countsOk && pairedOk;
     if (ok) return { ok, msgs: [] };
     const msgs = [];
     const { total, used } = this.totals();
@@ -396,7 +419,11 @@ class LewisBuilder {
       if (n !== target) bad.push(`${el} has ${n} (needs ${target})`);
     });
     if (bad.length) msgs.push(`Check the outer shells: ${[...new Set(bad)].join('; ')}.`);
-    if (!msgs.length) msgs.push('Electron totals look right — but check where your bonds and lone pairs go.');
+    if (!msgs.length && !pairedOk) {
+      const atoms = [...new Set(this.mol.atoms.filter((_, i) => this.unpaired(i)).map(a => a[0]))].join(', ');
+      msgs.push(`Electron numbers are right! Now pair up the single electrons on ${atoms}: non-bonding electrons sit in <b>lone pairs</b> (two electrons side by side).`);
+    }
+    if (!msgs.length) msgs.push('Electron totals look right — but check where your bonds and non-bonding electrons go.');
     return { ok, msgs };
   }
 
