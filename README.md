@@ -19,7 +19,7 @@ Students can:
   - **Level 2 – Reaction:** typed answers, more ions, Greek prefixes, simple polyatomic ions, more complex molecules.
   - **Level 3 – Catalyst:** transition metals with Roman numerals, polyatomic ions in brackets, double and triple bonds.
 - **Ion drawing:** students are given an element and draw the ion it forms, with every shell of electrons, brackets and the charge.
-  - **Level 1:** starts from the neutral atom.
+  - **Level 1:** blank, with a reminder of how many electrons the neutral atom has.
   - **Level 2:** blank shells.
   - **Level 3:** 4 blank shells and no electron counts.
 - **Shell or Lewis dot style:** ion drawing and ionic compound drawing both have a style switch.

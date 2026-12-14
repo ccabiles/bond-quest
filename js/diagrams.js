@@ -475,7 +475,6 @@ class ShellBuilder {
       this.charge = 0;
       this.shells = Array.from({ length: n }, (_, i) => Array(SHELL_CAP[i]).fill(0));
       this.lewis = Array(8).fill(0); // Lewis style keeps its own valence-electron drawing
-      if (this.level === 1) this.fillAtom();
     }
     if (!this.readOnly) root.addEventListener('click', e => this.handle(e));
     this.render();
@@ -496,13 +495,6 @@ class ShellBuilder {
     const lewis = Array(8).fill(0);
     if (!c.metal) ShellBuilder.fill(lewis, 8, k => k >= c.val ? 2 : 1);
     return { charge: c.charge, shells, lewis };
-  }
-
-  fillAtom() {
-    this.shells.forEach((sh, i) => { sh.fill(0); ShellBuilder.fill(sh, this.comp.atom[i] || 0, () => 1); });
-    this.lewis.fill(0);
-    ShellBuilder.fill(this.lewis, this.comp.val, () => 1);
-    this.charge = 0;
   }
 
   lewisSVG() {
@@ -565,9 +557,8 @@ class ShellBuilder {
         <button type="button" class="tool ${this.tool === 2 ? 'on' : ''}" data-tool="2"><span class="sw-cross">×</span> Cross</button>
         <button type="button" class="tool ${this.tool === 0 ? 'on' : ''}" data-tool="0">⌫ Erase</button>
         <button type="button" class="tool ghost" data-act="clear">Clear all</button>
-        ${this.level === 1 ? '<button type="button" class="tool ghost" data-act="atom">↺ Back to the atom</button>' : ''}
       </div>`;
-      if (this.level === 1) h += `<p class="help top">This is a neutral <b>${this.comp.name}</b> atom. Add or remove electrons to turn it into its ion, then choose the charge.</p>`;
+      if (this.level === 1) h += `<p class="help top">Place every electron the <b>${this.comp.name}</b> ion has, then choose its charge. (A neutral ${this.comp.name} atom has ${this.style === 'lewis' ? `${this.comp.val} valence electron${this.comp.val > 1 ? 's' : ''}` : `${this.comp.z} electrons`}.)</p>`;
     }
     const lw = this.style === 'lewis';
     h += lw ? this.lewisSVG() : this.svg();
@@ -604,7 +595,6 @@ class ShellBuilder {
       const k = +t.dataset.lewis;
       this.lewis[k] = (this.tool === 0 || this.lewis[k] === this.tool) ? 0 : this.tool;
     }
-    else if (act === 'atom') this.fillAtom();
     else if (t.dataset.charge !== undefined) { const c = +t.dataset.charge; this.charge = this.charge === c ? 0 : c; }
     else if (t.dataset.slot !== undefined) {
       const sh = this.shells[+t.dataset.shell], k = +t.dataset.slot;
