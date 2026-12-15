@@ -136,7 +136,10 @@
     return out;
   }
 
-  function makeQuestion(level, t, k, avoid) {
+  /* Questions whose metal can form more than one ion (named with a Roman numeral) */
+  const isMultivalent = c => !!(c && c.cat && c.cat.roman);
+
+  function makeQuestion(level, t, k, avoid, noMultivalent = false) {
     if (k === 'props') {
       const p = makePropsQuestion(level, settings.type, avoid);
       return {
@@ -144,8 +147,10 @@
         mc: true, options: shuffle([p.a, ...p.d]), correctOpt: p.a, attempts: 0, hint: false, done: false
       };
     }
-    let pool = poolFor(t, k, level).filter(c => !avoid.has(c.formula));
-    if (!pool.length) pool = poolFor(t, k, level);
+    const base = poolFor(t, k, level).filter(c => !(noMultivalent && isMultivalent(c)));
+    if (!base.length) return null;
+    let pool = base.filter(c => !avoid.has(c.formula));
+    if (!pool.length) pool = base;
     const comp = pick(pool);
     const q = { kind: k, comp, level, mc: level === 1 && k !== 'draw' && k !== 'ion', attempts: 0, hint: false, done: false };
     if (q.mc) {
@@ -294,6 +299,7 @@
       <div class="q-feedback" id="qFeedback"></div>
       <div class="q-actions" id="qActions">
         <button type="button" class="btn ghost" id="hintBtn">💡 Hint <small>(½ points)</small></button>
+        ${isMultivalent(q.comp) ? `<button type="button" class="btn ghost skip-btn" id="skipBtn" title="This compound has a metal that can form more than one ion (named with a Roman numeral). Skip it to get a different question — no points lost.">↷ Skip <small>(multivalent metal)</small></button>` : ''}
         ${q.mc ? '' : `<button type="button" class="btn primary" id="submitBtn">Check answer ✓</button>`}
       </div>`;
     $('#qCard').innerHTML = h;
@@ -324,6 +330,8 @@
       $$('.opt').forEach(b => b.addEventListener('click', () => submit(q.options[+b.dataset.opt], b)));
     }
     $('#hintBtn').addEventListener('click', showHint);
+    const sk = $('#skipBtn');
+    if (sk) sk.addEventListener('click', skipMultivalent);
     const sb = $('#submitBtn');
     if (sb) sb.addEventListener('click', () => submit());
     renderHUD();
@@ -455,6 +463,24 @@
     setTimeout(() => $('#nextBtn') && $('#nextBtn').focus({ preventScroll: true }), 50);
     renderHUD();
     fb.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  /* Replace the current multivalent-metal question with a different one (no points lost) */
+  function skipMultivalent() {
+    const q = G.qs[G.idx];
+    if (!q || q.done) return;
+    const avoid = new Set(G.qs.map(x => x.comp.formula));
+    const tries = [{ t: q.comp.ctype, k: q.kind }, ...shuffle(combos())];
+    let nq = null;
+    for (const { t, k } of tries) {
+      nq = makeQuestion(q.level, t, k, avoid, true);
+      if (nq) break;
+    }
+    if (!nq) { toast('No other question available here.'); return; }
+    G.qs[G.idx] = nq;
+    G.skipped = (G.skipped || 0) + 1;
+    renderQuestion();
+    toast('Skipped — here’s a different question.');
   }
 
   function nextQuestion() {

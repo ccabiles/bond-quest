@@ -22,6 +22,7 @@ Students can:
   - **Level 1:** blank, with a reminder of how many electrons the neutral atom has.
   - **Level 2:** blank shells.
   - **Level 3:** 4 blank shells and no electron counts.
+- **Skip multivalent metals:** questions with a metal that can form more than one ion (e.g. iron(II)/iron(III), named with a Roman numeral) show a **Skip** button. It swaps the question for a different one, with no points lost.
 - **Properties:** multiple-choice questions on the properties of ionic, simple molecular and giant covalent substances (salt, diamond, graphite and more): melting and boiling points, state at room temperature, electrical and heat conductivity, solubility, hardness and brittleness, lattices, bond type and strength. Questions use:
   - structure diagrams (NaCl lattice, diamond, graphite layers, iodine molecules, electron transfer and sharing)
   - experimental data tables and bar charts of melting/boiling points
